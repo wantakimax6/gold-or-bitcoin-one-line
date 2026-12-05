@@ -82,11 +82,40 @@ function checkCleanSpacing(text: string): void {
   }
 }
 
+// Nothing invisible may ride along: control characters, a byte-order
+// mark, zero-width joiners/spaces, or soft hyphens would make the bytes
+// the judge reads differ from the line a reader sees, and a grader
+// counting characters or splitting words could reject or mangle them.
+// The text must also already be in NFC form, so a composed character
+// (e.g. an accented letter) is one code point everywhere it is counted,
+// not a base letter plus a combining mark that some counters split.
+function checkPrintable(text: string): void {
+  for (const ch of text) {
+    const cp = ch.codePointAt(0)!;
+    const isControl = cp < 0x20 || (cp >= 0x7f && cp <= 0x9f);
+    const isInvisible =
+      cp === 0xfeff || // BOM / zero-width no-break space
+      cp === 0x200b || // zero-width space
+      cp === 0x200c || // zero-width non-joiner
+      cp === 0x200d || // zero-width joiner
+      cp === 0x00ad; // soft hyphen
+    if (isControl || isInvisible) {
+      throw new Error(
+        `line must contain only printable characters, found U+${cp.toString(16).toUpperCase().padStart(4, "0")}`,
+      );
+    }
+  }
+  if (text.normalize("NFC") !== text) {
+    throw new Error("line must be in NFC normalized form");
+  }
+}
+
 function validateLine(text: string): number {
   const length = checkLength(text);
   checkNotBlank(text);
   checkSingleLine(text);
   checkCleanSpacing(text);
+  checkPrintable(text);
   return length;
 }
 
